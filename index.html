@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Exact Online — OAuth Callback</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+      background: #f5f5f5;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 2rem;
+    }
+
+    .card {
+      background: #fff;
+      border-radius: 8px;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.1);
+      max-width: 560px;
+      width: 100%;
+      padding: 2rem;
+    }
+
+    .status { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 1.5rem; }
+    .status-icon { font-size: 1.75rem; line-height: 1; }
+    .status-title { font-size: 1.25rem; font-weight: 600; }
+    .status-title.success { color: #1a7f4b; }
+    .status-title.error   { color: #c0392b; }
+
+    label { display: block; font-size: 0.8rem; font-weight: 600; color: #555; letter-spacing: 0.05em; text-transform: uppercase; margin-bottom: 0.4rem; }
+
+    .code-row {
+      display: flex;
+      gap: 0.5rem;
+      margin-bottom: 1.25rem;
+    }
+
+    .code-box {
+      flex: 1;
+      font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+      font-size: 0.8rem;
+      background: #f0f0f0;
+      border: 1px solid #ddd;
+      border-radius: 5px;
+      padding: 0.6rem 0.75rem;
+      word-break: break-all;
+      color: #222;
+      user-select: all;
+    }
+
+    button.copy-btn {
+      flex-shrink: 0;
+      padding: 0.6rem 1rem;
+      background: #0066cc;
+      color: #fff;
+      border: none;
+      border-radius: 5px;
+      font-size: 0.85rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    button.copy-btn:hover  { background: #0052a3; }
+    button.copy-btn.copied { background: #1a7f4b; }
+
+    .instruction {
+      background: #eaf4fb;
+      border-left: 4px solid #0066cc;
+      border-radius: 0 5px 5px 0;
+      padding: 0.85rem 1rem;
+      font-size: 0.9rem;
+      color: #1a3a5c;
+      line-height: 1.5;
+    }
+
+    .instruction code {
+      font-family: "SFMono-Regular", Consolas, monospace;
+      background: #d0e8f7;
+      padding: 0.1em 0.35em;
+      border-radius: 3px;
+      font-size: 0.85em;
+    }
+
+    .error-box {
+      background: #fdf0ef;
+      border: 1px solid #e8b4b1;
+      border-radius: 5px;
+      padding: 0.85rem 1rem;
+      font-size: 0.9rem;
+      color: #7b2b27;
+      margin-bottom: 1rem;
+    }
+
+    .divider { border: none; border-top: 1px solid #eee; margin: 1.25rem 0; }
+
+    .footer { font-size: 0.78rem; color: #999; text-align: center; margin-top: 1.5rem; }
+  </style>
+</head>
+<body>
+<div class="card" id="card">
+  <!-- Populated by JavaScript -->
+</div>
+
+<script>
+  const params = new URLSearchParams(window.location.search);
+  const code  = params.get("code");
+  const state = params.get("state");
+  const error = params.get("error");
+  const errorDesc = params.get("error_description") || "";
+  const card = document.getElementById("card");
+
+  function copyToClipboard(text, btn) {
+    navigator.clipboard.writeText(text).then(() => {
+      btn.textContent = "Copied!";
+      btn.classList.add("copied");
+      setTimeout(() => { btn.textContent = "Copy"; btn.classList.remove("copied"); }, 2000);
+    });
+  }
+
+  function codeRow(labelText, value, btnId) {
+    return `
+      <label>${labelText}</label>
+      <div class="code-row">
+        <div class="code-box" id="val-${btnId}">${escHtml(value)}</div>
+        <button class="copy-btn" id="btn-${btnId}">Copy</button>
+      </div>`;
+  }
+
+  function escHtml(s) {
+    return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+  }
+
+  if (error) {
+    card.innerHTML = `
+      <div class="status">
+        <span class="status-icon">&#10006;</span>
+        <span class="status-title error">Authorization failed</span>
+      </div>
+      <div class="error-box"><strong>${escHtml(error)}</strong>${errorDesc ? " — " + escHtml(errorDesc) : ""}</div>
+      <p style="font-size:0.9rem;color:#555;">Close this tab, return to your terminal, and try again.</p>`;
+
+  } else if (code) {
+    card.innerHTML = `
+      <div class="status">
+        <span class="status-icon">&#10003;</span>
+        <span class="status-title success">Authorization successful</span>
+      </div>
+      ${codeRow("Authorization code", code, "code")}
+      ${state ? codeRow("State (for verification)", state, "state") : ""}
+      <hr class="divider">
+      <div class="instruction">
+        Switch back to your terminal and paste the <code>code</code> value when prompted by
+        <code>python scripts/oauth_setup.py</code>. You can close this tab afterwards.
+      </div>
+      <div class="footer">DNA.inc &middot; Finance Agent &middot; Exact Online OAuth</div>`;
+
+    // Wire up copy buttons after render
+    document.getElementById("btn-code").addEventListener("click", function() {
+      copyToClipboard(code, this);
+    });
+    const stateBtn = document.getElementById("btn-state");
+    if (stateBtn) stateBtn.addEventListener("click", function() {
+      copyToClipboard(state, this);
+    });
+
+  } else {
+    card.innerHTML = `
+      <div class="status">
+        <span class="status-icon">&#9888;</span>
+        <span class="status-title" style="color:#b7750d;">No authorization data</span>
+      </div>
+      <p style="font-size:0.9rem;color:#555;line-height:1.6;">
+        This page is the OAuth2 callback endpoint for the DNA.inc Finance Agent.<br>
+        It should not be opened directly — it is only used after you authorize
+        access in the Exact Online login flow.
+      </p>`;
+  }
+</script>
+</body>
+</html>
